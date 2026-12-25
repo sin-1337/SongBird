@@ -515,8 +515,22 @@ function render() {
     "hidden",
     !(currentTab === "shuffle" && store.shuffle)
   );
+  const r2Ready = Boolean(config?.configured);
   $("#chk-announce-public").checked = store.announceMode === "public";
-  $("#chk-include-lyrics").checked = Boolean(store.includeLyrics);
+  const includeLyricsChk = $("#chk-include-lyrics");
+  if (includeLyricsChk) {
+    includeLyricsChk.checked = r2Ready && Boolean(store.includeLyrics);
+    includeLyricsChk.disabled = !r2Ready;
+    const lbl = includeLyricsChk.closest("label");
+    if (lbl) {
+      lbl.style.opacity = r2Ready ? "" : "0.5";
+      lbl.title = r2Ready
+        ? "Upload embedded lyrics to R2 and include link in BC announcements"
+        : "Requires Cloudflare R2 to be configured in Settings";
+    }
+  }
+  const purgeR2Btn = $("#btn-purge-r2");
+  if (purgeR2Btn) purgeR2Btn.disabled = !r2Ready;
 
   syncLocalAudio(store);
   updatePlayButtonLabel();
@@ -524,7 +538,7 @@ function render() {
 
   const bgWrap = $("#room-bg-wrap");
   const canSetRoomBg =
-    !store.localOnly && Boolean(bcStatus?.connected && bcStatus?.inRoom && bcStatus?.isAdmin);
+    !store.localOnly && r2Ready && Boolean(bcStatus?.connected && bcStatus?.inRoom && bcStatus?.isAdmin);
   if (bgWrap) {
     bgWrap.classList.toggle("hidden", !canSetRoomBg);
     if (!canSetRoomBg) $("#room-bg-popover")?.classList.add("hidden");
@@ -2237,29 +2251,31 @@ function openTrackContextMenu(e, { track, index, playlist }) {
     showToast(multi ? `Inserted ${targets.length} tracks into Play Queue` : `Inserted "${track.title}" into Play Queue`);
   });
 
-  addItem(
-    multi ? `🔗 Add ${targets.length} to Request List` : "🔗 Add to Request List",
-    async () => {
-      try {
-        const res = await api("/api/request-list/add", {
-          method: "POST",
-          body: JSON.stringify(multi ? { trackIds: targets } : { trackId: track.id }),
-        });
-        if (!multi && res.item?.publicUrl) {
-          await navigator.clipboard.writeText(res.item.publicUrl).catch(() => {});
-          showToast(`Added "${track.title}" to Request List & copied URL!`);
-        } else {
-          showToast(
-            multi
-              ? `Added ${targets.length} tracks to Request List`
-              : `Added "${track.title}" to Request List`,
-          );
+  if (appState?.config?.configured) {
+    addItem(
+      multi ? `🔗 Add ${targets.length} to Request List` : "🔗 Add to Request List",
+      async () => {
+        try {
+          const res = await api("/api/request-list/add", {
+            method: "POST",
+            body: JSON.stringify(multi ? { trackIds: targets } : { trackId: track.id }),
+          });
+          if (!multi && res.item?.publicUrl) {
+            await navigator.clipboard.writeText(res.item.publicUrl).catch(() => {});
+            showToast(`Added "${track.title}" to Request List & copied URL!`);
+          } else {
+            showToast(
+              multi
+                ? `Added ${targets.length} tracks to Request List`
+                : `Added "${track.title}" to Request List`,
+            );
+          }
+        } catch (err) {
+          showToast(err.message);
         }
-      } catch (err) {
-        showToast(err.message);
-      }
-    },
-  );
+      },
+    );
+  }
 
   if (!multi) {
     addItem("✎ Edit Metadata", () => openMetadataModal(track));

@@ -1713,6 +1713,9 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === "/api/buffer/purge" && req.method === "POST") {
+      if (!isR2Configured(config)) {
+        return sendJson(res, 400, { error: "Cloudflare R2 is not configured." });
+      }
       const bufRes = await r2Buffer.purgeAllBuffered();
       const reqRes = await clearRequestList({ broadcast: false });
       broadcastState();
@@ -1725,6 +1728,9 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === "/api/request-list/add" && req.method === "POST") {
+      if (!isR2Configured(config)) {
+        return sendJson(res, 400, { error: "Cloudflare R2 is not configured. Open Settings to configure R2 first." });
+      }
       const body = await readJsonBody(req);
       const ids = Array.isArray(body.trackIds)
         ? body.trackIds.map((x) => String(x || "").trim()).filter(Boolean)
@@ -1742,6 +1748,9 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === "/api/request-list/ensure" && req.method === "POST") {
+      if (!isR2Configured(config)) {
+        return sendJson(res, 400, { error: "Cloudflare R2 is not configured. Open Settings to configure R2 first." });
+      }
       const body = await readJsonBody(req);
       const id = String(body.id || "").trim();
       const item = (store.data.requestList || []).find((it) => it.id === id);
@@ -2914,6 +2923,9 @@ const server = http.createServer(async (req, res) => {
         store.data.announceMode = body.announceMode;
       }
       if (typeof body.includeLyrics === "boolean") {
+        if (body.includeLyrics && !isR2Configured(config)) {
+          return sendJson(res, 400, { error: "Cloudflare R2 is not configured. Open Settings to configure R2 first." });
+        }
         store.data.includeLyrics = body.includeLyrics;
       }
       await store.save();
