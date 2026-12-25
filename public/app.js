@@ -1290,7 +1290,7 @@ function renderTrackList({ force = false } = {}) {
       <span class="track-idx">${idx + 1}</span>
       ${artHtml}
       <div class="track-main">
-        <div class="track-title" title="Double-click or right-click to rename">${escapeHtml(track.title)}</div>
+        <div class="track-title">${escapeHtml(track.title)}</div>
         <div class="track-sub">${escapeHtml(metaParts.join(" · "))}</div>
       </div>
       <div class="track-badges">
@@ -1310,7 +1310,7 @@ function renderTrackList({ force = false } = {}) {
                  currentTab === "playlist"
                    ? `<button class="btn btn-small btn-ghost" data-act="remove" title="Remove from playlist">✕</button>`
                    : `<button class="btn btn-small btn-secondary" data-act="add-pl" title="Add to selected playlist">+ Playlist</button>
-                      <button class="btn btn-small btn-danger" data-act="del-lib" title="Delete from library">🗑</button>`
+                      <button class="btn btn-small btn-danger btn-hold" data-act="del-lib" title="Hold briefly to delete from library">🗑</button>`
                }`
         }
       </div>
@@ -1394,7 +1394,7 @@ function renderTrackList({ force = false } = {}) {
         setTimeout(() => reqBtn.classList.remove("shining", "btn-flash-ok"), 550);
         try {
           const res = await api("/api/requests", { method: "POST", body: JSON.stringify({ trackId: tid, position: "end" }) });
-          showToast(res.bumped ? `Bumped "${t.title}" to top of Play Queue` : `Inserted "${t.title}" into Play Queue`);
+          showToast(res.bumped ? `Bumped "${track.title}" to top of Play Queue` : `Inserted "${track.title}" into Play Queue`);
         } catch (err) {
           showToast(err.message);
         }
@@ -1426,17 +1426,29 @@ function renderTrackList({ force = false } = {}) {
         row.querySelector('[data-act="add-pl"]').onclick = async () => {
           if (!selPl) return;
           if (selPl.trackIds.includes(tid)) {
-            showToast(`"${t.title}" is already in ${selPl.name}`);
+            showToast(`"${track.title}" is already in ${selPl.name}`);
             return;
           }
           const nextIds = [...selPl.trackIds, tid];
           await api(`/api/playlists/${selPl.id}`, { method: "PATCH", body: JSON.stringify({ trackIds: nextIds }) });
-          showToast(`Added "${t.title}" to ${selPl.name}`);
+          showToast(`Added "${track.title}" to ${selPl.name}`);
         };
-        row.querySelector('[data-act="del-lib"]').onclick = async () => {
-          if (!confirm(`Delete "${t.title}" from library?`)) return;
-          await api(`/api/tracks/${tid}`, { method: "DELETE" });
-        };
+        const delLibBtn = row.querySelector('[data-act="del-lib"]');
+        if (delLibBtn) {
+          delLibBtn.addEventListener("pointerdown", (e) => e.stopPropagation());
+          delLibBtn.addEventListener("click", (e) => e.stopPropagation());
+          wireHoldButton(delLibBtn, {
+            shortHint: `Hold 🗑 briefly to delete "${track.title}" from library.`,
+            onHold: async () => {
+              try {
+                await api(`/api/tracks/${tid}`, { method: "DELETE" });
+                showToast(`Deleted "${track.title}" from library.`);
+              } catch (err) {
+                showToast(err.message);
+              }
+            },
+          });
+        }
       }
 
       row.addEventListener("dragstart", (e) => {
