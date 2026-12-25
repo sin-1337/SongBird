@@ -33,7 +33,10 @@ http://127.0.0.1:47821
 Open that URL in your browser.
 
 ### 2. Install the Browser Userscript
+You can click the userscript button in the top of songbird to install or update the user script if you have tamper or violentmonkey installed.
 
+or
+  
 1. Open your browser's userscript manager (Tampermonkey / Violentmonkey).
 2. Create a new script and paste the contents of `userscript/songbird.user.js` (or open it directly if your manager supports local file install).
 3. Refresh Bondage Club. SongBird will automatically connect when you are in a room.
