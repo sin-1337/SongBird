@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SongBird — BC Music DJ & R2 Buffer</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <span class="logo">♫</span>
+        <div>
+          <h1>SongBird</h1>
+          <span class="subtitle">Spread the tunes</span>
+        </div>
+      </div>
+      <div class="status-pills">
+        <span id="local-mode-pill" class="pill pill-accent hidden" title="Local Player mode is active (R2 and BC room unaffected)">🎧 Local Only</span>
+        <span id="bc-pill" class="pill pill-err" title="BondageClub Userscript Connection">BC: Disconnected</span>
+        <select id="bc-client-select" class="btn btn-small btn-secondary hidden" title="Multiple BondageClub tabs detected — choose which character SongBird controls"></select>
+        <span id="r2-pill" class="pill pill-warn" title="Cloudflare R2 Status">R2: Not Configured</span>
+        <div id="room-bg-wrap" class="options-wrap">
+          <button id="btn-room-bg" class="btn btn-secondary" type="button" title="Host & set BondageClub room background on R2">Room BG ▾</button>
+          <div id="room-bg-popover" class="options-menu room-bg-menu hidden">
+            <img id="room-bg-preview" class="room-bg-preview hidden" alt="Room background preview" />
+            <div id="room-bg-empty" class="muted">No background hosted on R2.</div>
+            <label class="btn btn-small btn-primary" style="text-align:center;cursor:pointer;">
+              Upload Image…
+              <input id="room-bg-input" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden />
+            </label>
+            <button id="btn-room-bg-apply" class="btn btn-small btn-secondary hidden" type="button">Apply to BC Room</button>
+            <button id="btn-room-bg-clear" class="btn btn-small btn-danger hidden" type="button">Clear &amp; Delete from R2</button>
+          </div>
+        </div>
+        <a id="btn-userscript" class="btn btn-ghost" href="/songbird.user.js" target="_blank" title="Install or view Tampermonkey userscript">Userscript</a>
+        <button id="btn-settings" class="btn btn-secondary">Settings</button>
+      </div>
+    </header>
+    <section class="now-playing">
+      <div class="np-wrap">
+        <img id="np-art" class="np-art hidden" alt="" />
+        <div id="np-art-fallback" class="art-fallback">♫</div>
+        <div class="np-info">
+          <div class="np-label" id="np-label">NOW PLAYING IN BC</div>
+          <div class="np-title-row">
+            <div id="np-title" class="np-title">Nothing playing</div>
+            <button id="btn-copy-np" class="btn btn-small btn-ghost hidden" title="Copy Artist - Track">📋</button>
+          </div>
+          <div id="np-meta" class="np-meta">Select a playlist or drop MP3s below to begin</div>
+        </div>
+      </div>
+      <div class="np-controls">
+        <button id="btn-prev" class="btn btn-icon" title="Previous Track">⏮</button>
+        <button id="btn-play" class="btn btn-primary" title="Play / Resume">▶ Play</button>
+        <button id="btn-stop" class="btn btn-secondary" title="Stop Music">⏹ Stop</button>
+        <button id="btn-next" class="btn btn-icon" title="Next Track">⏭</button>
+      </div>
+      <div class="np-progress-wrap">
+        <span id="np-time-cur" class="time">0:00</span>
+        <div id="np-progress-bar" class="progress-bar" title="Click or drag to seek">
+          <div id="np-progress-fill" class="progress-fill"></div>
+          <div id="np-progress-thumb" class="progress-thumb hidden"></div>
+        </div>
+        <span id="np-time-dur" class="time">0:00</span>
+      </div>
+      <div class="np-toggles">
+        <label class="toggle"><input type="checkbox" id="chk-autodj" /> Auto-DJ</label>
+        <button type="button" id="btn-shuffle" class="btn btn-small btn-secondary btn-hold" title="Hold briefly to shuffle the upcoming Play Queue (does not modify the saved playlist)">🔀 Shuffle</button>
+        <label class="toggle" title="Repeat the current track when it ends"><input type="checkbox" id="chk-loop-track" /> Loop Track</label>
+        <div class="options-wrap">
+          <button id="btn-options" class="btn btn-small btn-secondary" type="button">Options ▾</button>
+          <div id="options-popover" class="options-menu hidden">
+            <label class="toggle"><input type="checkbox" id="chk-loop" /> Loop playlist</label>
+            <label class="toggle" title="Skip songs already in Play History (manual + Next requests still play)"><input type="checkbox" id="chk-norepeat" /> No Repeat</label>
+            <label class="toggle" title="Play locally in SongBird only (no Cloudflare R2 upload, no BC push, no history)"><input type="checkbox" id="chk-local-only" /> Local Player (no R2)</label>
+            <label class="toggle" title="Unchecked = Private (only you see song changes); Checked = Public (everyone in room sees ** emote)"><input type="checkbox" id="chk-announce-public" /> Public announcements</label>
+            <label class="toggle" title="Upload embedded lyrics to R2 and include link in BC announcements"><input type="checkbox" id="chk-include-lyrics" /> Include lyrics link</label>
+          </div>
+        </div>
+      </div>
+    </section>
+    <main class="workspace">
+      <aside class="sidebar">
+        <div class="panel">
+          <div class="panel-header">
+            <h2>Playlists</h2>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <button id="btn-import-m3u" class="btn btn-small btn-secondary" title="Import an .m3u / .m3u8 playlist">Import</button>
+              <button id="btn-new-playlist" class="btn btn-small btn-primary">+ New</button>
+              <input id="m3u-file-input" type="file" accept=".m3u,.m3u8" hidden />
+            </div>
+          </div>
+          <div id="playlists-list" class="playlists-list"></div>
+        </div>
+        <div class="panel requests-panel">
+          <div class="panel-header">
+            <h2>Inserted Songs</h2>
+            <span id="requests-hint" class="hint">Injected into queue</span>
+          </div>
+          <div class="req-url-row">
+            <input id="req-url-input" type="url" placeholder="Paste .mp3 / .mp4 URL" />
+            <button id="btn-add-req-url" class="btn btn-small btn-primary">+ URL</button>
+          </div>
+          <div id="requests-list" class="requests-list"></div>
+        </div>
+        <div class="panel stats-panel">
+          <div class="panel-header">
+            <h2>Monthly Usage Quotas</h2>
+            <button id="btn-refresh-stats" class="btn btn-small btn-ghost" title="Refresh R2 stats">↻</button>
+          </div>
+          <div id="r2-stats-body" class="stats-body">
+            <div class="muted">Loading stats…</div>
+          </div>
+        </div>
+      </aside>
+      <section class="main-pane">
+        <div class="pane-header">
+          <div>
+            <div class="pane-title-row">
+              <h2 id="selected-pl-name">Main Playlist</h2>
+              <span id="selected-pl-badge" class="badge hidden"></span>
+              <span id="norepeat-badge" class="badge badge-warn hidden" title="No Repeat is on (Options ▾) — skipping songs already in Play History">NO REPEAT</span>
+            </div>
+            <div id="selected-pl-stats" class="muted">0 tracks</div>
+          </div>
+          <div class="pane-actions">
+            <button id="btn-load-pl" class="btn btn-primary" title="Load this playlist into Play Queue (finishes current song first if playing)">Load Playlist</button>
+            <button id="btn-queue-pl" class="btn btn-secondary" title="Append this playlist's songs to the end of the current Play Queue">Queue Playlist</button>
+            <div id="sort-btn-group" class="btn-group">
+              <button id="btn-sort-dir" class="btn btn-secondary" title="Invert sort order (Ascending)">↑</button>
+              <button id="btn-sort-pl" class="btn btn-secondary" title="Sort tracks">Sort ▾</button>
+            </div>
+            <button id="btn-export-pl" class="btn btn-secondary" title="Export or copy playlist tracklist">Export ▾</button>
+            <button id="btn-scan-meta" class="btn btn-secondary" title="Scan missing metadata, artwork, and embedded lyrics">Scan Metadata</button>
+            <label id="btn-add-files-label" class="btn btn-secondary file-btn">
+              Add Files
+              <input id="file-input" type="file" multiple accept=".mp3,.mp4,audio/mpeg,audio/mp4" hidden />
+            </label>
+            <button id="btn-reset-queue-order" class="btn btn-secondary btn-hold hidden" type="button" title="Hold briefly to restore Play Queue to original playlist order">↺ Reset Order</button>
+            <button id="btn-clear-queue" class="btn btn-secondary btn-hold hidden" type="button" title="Hold briefly to clear all tracks from the Play Queue">Clear Queue</button>
+            <button id="btn-clear-history" class="btn btn-secondary btn-hold hidden" type="button" title="Hold briefly to clear Play History">Clear History</button>
+          </div>
+        </div>
+        <div class="search-wrap">
+          <div class="search-box">
+            <span class="search-icon">🔍</span>
+            <input id="track-search" type="search" placeholder="Search by song title, artist, or album" autocomplete="off" />
+            <button id="btn-clear-search" class="btn btn-small btn-ghost hidden" title="Clear search">✕</button>
+          </div>
+          <span id="upload-status" class="upload-status"></span>
+        </div>
+        <div class="view-tabs">
+          <button id="tab-playlist" class="tab active">Playlist Tracks</button>
+          <button id="tab-library" class="tab">All Library Tracks</button>
+          <button id="tab-shuffle" class="tab">Play Queue</button>
+          <button id="tab-history" class="tab">Play History</button>
+          <button id="tab-requests" class="tab hidden">Request List</button>
+          <div id="selection-summary" class="selection-summary hidden" title="Total runtime of selected tracks">
+            <span id="selection-summary-text"></span>
+            <button id="btn-clear-selection" class="selection-clear-btn" title="Clear selection">✕</button>
+          </div>
+        </div>
+        <div id="track-list" class="track-list"></div>
+      </section>
+      <aside id="lyrics-panel" class="lyrics-panel panel">
+        <div class="panel-header">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <h2>Lyrics</h2>
+            <span id="lyrics-type-badge" class="badge hidden"></span>
+          </div>
+          <div style="display:flex;gap:4px;">
+            <button id="btn-fetch-lyrics" class="btn btn-small btn-ghost" title="Fetch lyrics from LRCLIB">Fetch</button>
+            <button id="btn-edit-lyrics" class="btn btn-small btn-ghost" title="Edit or paste lyrics">Edit</button>
+          </div>
+        </div>
+        <div id="lyrics-track-meta" class="muted">No track playing</div>
+        <div id="lyrics-body" class="lyrics-body">
+          <div class="muted" style="padding:18px 0;text-align:center;">Play a song to view its lyrics.</div>
+        </div>
+        <div id="lyrics-editor" class="lyrics-editor hidden">
+          <textarea id="lyrics-textarea" placeholder="Paste plain lyrics or [mm:ss.xx] synced .lrc lyrics…"></textarea>
+          <div id="tap-sync-view" class="tap-sync-view hidden">
+            <div class="tap-sync-header">
+              <span id="tap-sync-clock" class="tap-sync-clock">0:00.00</span>
+              <span id="tap-sync-progress" class="muted">0 / 0</span>
+            </div>
+            <div id="tap-sync-lines" class="tap-sync-lines"></div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button id="btn-tap-stamp" class="btn btn-small btn-primary" type="button" style="flex:1;">⏱ Stamp Line (Space)</button>
+              <button id="btn-tap-undo" class="btn btn-small btn-ghost" type="button">↩ Undo</button>
+              <button id="btn-tap-done" class="btn btn-small btn-secondary" type="button">✓ Done</button>
+            </div>
+          </div>
+          <div id="lyrics-editor-actions" style="display:flex;justify-content:space-between;gap:6px;">
+            <button id="btn-tap-sync" class="btn btn-small btn-secondary" type="button" title="Play song and tap/Spacebar to add [mm:ss.xx] timestamps">⏱ Tap Sync</button>
+            <div style="display:flex;gap:6px;">
+              <button id="btn-cancel-lyrics" class="btn btn-small btn-ghost" type="button">Cancel</button>
+              <button id="btn-save-lyrics" class="btn btn-small btn-primary" type="button">Save Lyrics</button>
+            </div>
+          </div>
+        </div>
+      </aside>
+      <button id="btn-lyrics-tab" class="lyrics-pull-tab" title="Toggle Lyrics panel">‹ Lyrics</button>
+    </main>
+    <div id="settings-modal" class="modal hidden">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2>Cloudflare R2 &amp; Buffer Settings</h2>
+          <button id="btn-close-settings" class="btn btn-icon">✕</button>
+        </div>
+        <form id="settings-form" class="settings-form">
+          <label>
+            <span>Cloudflare Account ID</span>
+            <input type="text" name="r2AccountId" placeholder="e.g. 1a2b3c4d5e6f..." />
+          </label>
+          <label>
+            <span>R2 Access Key ID</span>
+            <input type="text" name="r2AccessKeyId" placeholder="Access Key ID" />
+          </label>
+          <label>
+            <span>R2 Secret Access Key</span>
+            <input type="password" name="r2SecretAccessKey" placeholder="Leave blank or •••••••• to keep existing" />
+          </label>
+          <label>
+            <span>Bucket Name</span>
+            <input type="text" name="r2Bucket" placeholder="songbird-music" />
+          </label>
+          <label>
+            <span>Public Bucket URL (r2.dev or custom domain)</span>
+            <input type="url" name="r2PublicUrl" placeholder="https://pub-xxxxxxxx.r2.dev" />
+          </label>
+          <label>
+            <span>Cloudflare Analytics API Token (Optional — Account Analytics: Read)</span>
+            <input type="password" name="cfAnalyticsToken" placeholder="Optional; falls back to live bucket + local tracking" />
+          </label>
+          <div class="form-row">
+            <label>
+              <span>Rolling Buffer Size (songs ahead)</span>
+              <input type="number" name="bufferSize" min="1" max="25" value="7" />
+            </label>
+            <label>
+              <span>Delete Grace Period (seconds)</span>
+              <input type="number" name="graceSeconds" min="5" max="300" value="45" />
+            </label>
+          </div>
+          <div id="settings-feedback" class="feedback hidden"></div>
+          <div class="modal-actions">
+            <button type="button" id="btn-test-r2" class="btn btn-secondary">Test R2 Connection</button>
+            <button type="button" id="btn-purge-r2" class="btn btn-danger">Purge R2</button>
+            <button type="submit" class="btn btn-primary">Save Settings</button>
+          </div>
+        </form>
+      </div>
+    </div>
+    <div id="metadata-modal" class="modal hidden">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2>Edit Track Metadata</h2>
+          <button id="btn-close-metadata" class="btn btn-icon" type="button">✕</button>
+        </div>
+        <form id="metadata-form" class="settings-form">
+          <div class="meta-art-row">
+            <img id="meta-art-preview" class="np-art hidden" alt="" />
+            <div id="meta-art-fallback" class="art-fallback">♫</div>
+            <div style="display:flex;flex-direction:column;gap:6px;flex:1;min-width:0;">
+              <div id="meta-file-info" class="muted" style="word-break:break-all;"></div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <label class="btn btn-small btn-secondary" style="cursor:pointer;">
+                  Upload Art…
+                  <input id="meta-art-input" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden />
+                </label>
+                <button id="btn-remove-meta-art" class="btn btn-small btn-danger hidden" type="button">Remove Art</button>
+              </div>
+            </div>
+          </div>
+          <label>
+            <span>Title</span>
+            <input type="text" name="title" required maxlength="140" />
+          </label>
+          <label>
+            <span>Artist</span>
+            <input type="text" name="artist" maxlength="140" />
+          </label>
+          <label>
+            <span>Album</span>
+            <input type="text" name="album" maxlength="140" />
+          </label>
+          <div class="form-row">
+            <label>
+              <span>Genre</span>
+              <input type="text" name="genre" maxlength="80" />
+            </label>
+            <label>
+              <span>Year</span>
+              <input type="number" name="year" min="1000" max="9999" placeholder="e.g. 2004" />
+            </label>
+          </div>
+          <label>
+            <span>Release Date</span>
+            <input type="text" name="releaseDate" maxlength="32" placeholder="YYYY-MM-DD" />
+          </label>
+          <div class="modal-actions">
+            <button id="btn-fetch-meta" class="btn btn-secondary" type="button" title="Search iTunes for missing fields &amp; artwork">Fetch Online</button>
+            <button class="btn btn-primary" type="submit">Save Metadata</button>
+          </div>
+        </form>
+      </div>
+    </div>
+    <div id="file-drop-overlay" class="file-drop-overlay hidden">
+      <div class="file-drop-card">
+        <div class="file-drop-icon">♫</div>
+        <div>Drop <strong>.mp3</strong> or <strong>.mp4</strong> files anywhere to add to <strong id="overlay-pl-name">this playlist</strong></div>
+      </div>
+    </div>
+    <div id="track-context-menu" class="context-menu hidden"></div>
+    <div id="toast" class="toast hidden"></div>
+    <script src="/app.js"></script>
+  </body>
+</html>
