@@ -2969,6 +2969,11 @@ $("#btn-settings").onclick = () => {
   $("#settings-modal").classList.remove("hidden");
 };
 $("#btn-close-settings").onclick = () => $("#settings-modal").classList.add("hidden");
+$("#btn-about").onclick = () => $("#about-modal")?.classList.remove("hidden");
+$("#btn-close-about").onclick = () => $("#about-modal")?.classList.add("hidden");
+$("#about-modal")?.addEventListener("click", (e) => {
+  if (e.target.id === "about-modal") $("#about-modal").classList.add("hidden");
+});
 
 let editingMetaTrackId = "";
 function updateMetadataArtPreview(artworkFile) {

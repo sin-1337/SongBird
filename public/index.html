@@ -35,6 +35,7 @@
         </div>
         <a id="btn-userscript" class="btn btn-ghost" href="/songbird.user.js" target="_blank" title="Install or view Tampermonkey userscript">Userscript</a>
         <button id="btn-settings" class="btn btn-secondary">Settings</button>
+        <button id="btn-about" class="btn btn-ghost" type="button" title="About SongBird">About</button>
       </div>
     </header>
     <section class="now-playing">
@@ -251,6 +252,27 @@
             <button type="submit" class="btn btn-primary">Save Settings</button>
           </div>
         </form>
+      </div>
+    </div>
+    <div id="about-modal" class="modal hidden">
+      <div class="modal-card" style="max-width:420px;">
+        <div class="modal-header">
+          <h2>About SongBird</h2>
+          <button id="btn-close-about" class="btn btn-icon" type="button">✕</button>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:12px;padding:4px 0 8px;">
+          <div style="display:flex;align-items:center;gap:12px;">
+            <span class="logo" style="font-size:1.6rem;">♫</span>
+            <div>
+              <div style="font-size:1.05rem;font-weight:700;">SongBird <span class="badge" style="margin-left:4px;">v1.0.0</span></div>
+              <div class="muted" style="font-size:0.85rem;">Spread the tunes</div>
+            </div>
+          </div>
+          <div style="font-size:0.9rem;">Developed by <strong>Sin</strong></div>
+          <div>
+            <a class="btn btn-secondary" href="https://github.com/sin-1337/SongBird" target="_blank" rel="noopener noreferrer">GitHub Repository ↗</a>
+          </div>
+        </div>
       </div>
     </div>
     <div id="metadata-modal" class="modal hidden">
