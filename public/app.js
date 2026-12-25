@@ -1391,7 +1391,7 @@ function renderTrackList({ force = false } = {}) {
         lastSelectedVisibleIdx = visibleIdx;
         updateRowSelectionClasses();
       }
-      openTrackContextMenu(e, { track: t, index: idx, playlist: selPl });
+      openTrackContextMenu(e, { track, index: idx, playlist: selPl });
     });
 
     const playBtn = row.querySelector('[data-act="play"]');
