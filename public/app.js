@@ -1195,11 +1195,20 @@ function renderTrackList({ force = false } = {}) {
         : currentTab === "shuffle"
           ? "0 in queue"
           : "0 tracks";
-    listEl.innerHTML = `<div class="muted" style="padding:24px;text-align:center;">${
-      currentTab === "shuffle"
-        ? "Play Queue is empty. Load or Queue a playlist, or + Queue a song to begin."
-        : "No tracks here yet. Drag &amp; drop MP3s anywhere or click Add Files!"
-    }</div>`;
+    let emptyMsg = "No tracks here yet. Drag &amp; drop MP3s anywhere or click Add Files!";
+    if (currentTab === "shuffle") {
+      const activePl = store.playlists[store.activePlaylistId];
+      const historySet = new Set((store.history || []).map((entry) => entry.trackId));
+      const allPlayedByNoRepeat =
+        store.noRepeat &&
+        activePl &&
+        activePl.trackIds.length > 0 &&
+        activePl.trackIds.every((tid) => historySet.has(tid) || !store.tracks[tid]);
+      emptyMsg = allPlayedByNoRepeat
+        ? `All ${activePl.trackIds.length} track(s) in "${escapeHtml(activePl.name)}" are already in Play History (No Repeat is ON). Turn off No Repeat or Clear History to play them again.`
+        : "Play Queue is empty. Load or Queue a playlist, or + Queue a song to begin.";
+    }
+    listEl.innerHTML = `<div class="muted" style="padding:24px;text-align:center;">${emptyMsg}</div>`;
     return;
   }
 
@@ -1549,27 +1558,56 @@ function renderTrackList({ force = false } = {}) {
   }
 }
 
+/** Activates, loads, or appends a playlist and notifies if No Repeat skips tracks. */
 async function activatePlaylist(id, mode) {
   try {
     const res = await api(`/api/playlists/${id}/activate`, { method: "POST", body: JSON.stringify({ mode }) });
+    const store = appState?.store;
+    const pl = store?.playlists?.[id];
+    let skippedCount = 0;
+    const totalCount = Array.isArray(pl?.trackIds) ? pl.trackIds.length : 0;
+    if (store?.noRepeat && totalCount > 0) {
+      const historySet = new Set((store.history || []).map((entry) => entry.trackId));
+      const localSet = new Set(appState?.localPlayedTrackIds || []);
+      skippedCount = pl.trackIds.filter(
+        (tid) => historySet.has(tid) || (store.localOnly && localSet.has(tid))
+      ).length;
+    }
+
     if (res.alreadyQueued) {
       currentTab = "shuffle";
       selectedTrackIds.clear();
       lastSelectedVisibleIdx = null;
       render();
-      showToast("Playlist is already loaded in Play Queue.");
+      showToast(
+        skippedCount > 0 && skippedCount === totalCount
+          ? `No Repeat: all ${totalCount} track(s) in "${pl?.name || "playlist"}" are already in Play History.`
+          : "Playlist is already loaded in Play Queue."
+      );
     } else if (res.mode === "append") {
       currentTab = "shuffle";
       selectedTrackIds.clear();
       lastSelectedVisibleIdx = null;
       render();
-      showToast("Appended playlist to Play Queue!");
+      showToast(
+        skippedCount > 0 && skippedCount === totalCount
+          ? `No Repeat: all ${totalCount} track(s) in "${pl?.name || "playlist"}" are already in Play History.`
+          : skippedCount > 0
+            ? `Appended playlist to Play Queue (${skippedCount} skipped by No Repeat).`
+            : "Appended playlist to Play Queue!"
+      );
     } else if (res.mode === "queue") {
       currentTab = "shuffle";
       selectedTrackIds.clear();
       lastSelectedVisibleIdx = null;
       render();
-      showToast("Playlist loaded into Play Queue — arrange or shuffle, then press Play!");
+      showToast(
+        skippedCount > 0 && skippedCount === totalCount
+          ? `No Repeat: all ${totalCount} track(s) in "${pl?.name || "playlist"}" are already in Play History.`
+          : skippedCount > 0
+            ? `Loaded playlist into Play Queue (${skippedCount} skipped by No Repeat).`
+            : "Playlist loaded into Play Queue — arrange or shuffle, then press Play!"
+      );
     } else if (res.mode === "after_current") {
       showToast("Current song will finish, then switch to this playlist!");
     } else {

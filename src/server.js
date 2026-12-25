@@ -1908,20 +1908,35 @@ const server = http.createServer(async (req, res) => {
       if (mode === "append") {
         const activePl = store.getActivePlaylist();
         const npTid = store.data.nowPlaying?.trackId || "";
+        const hasUpcomingPlaylistTracks = store.data.shuffle
+          ? (store.data.shuffleOrder || [])
+              .slice(Math.max(0, store.data.shuffleIndex + (npTid ? 1 : 0)))
+              .some((tid) => store.data.tracks[tid] && !queueRemovedIds.has(tid))
+          : Boolean(
+              activePl &&
+                activePl.trackIds
+                  .slice(Math.max(0, store.data.currentIndex + (npTid ? 1 : 0)))
+                  .some((tid) => store.data.tracks[tid] && !queueRemovedIds.has(tid))
+            );
+        const queueIsEmpty =
+          !npTid &&
+          (!Array.isArray(store.data.requests) || store.data.requests.length === 0) &&
+          !hasUpcomingPlaylistTracks;
+
         const untouchedSamePlaylist =
           activePl &&
           activePl.id === id &&
           !npTid &&
           !store.data.shuffle &&
-          store.data.currentIndex < 0;
+          store.data.currentIndex < 0 &&
+          queueRemovedIds.size === 0;
         if (untouchedSamePlaylist) {
-          queueRemovedIds.clear();
           await store.save();
           triggerBufferSync();
           broadcastState();
           return sendJson(res, 200, { ok: true, mode: "queue", activePlaylistId: id, alreadyQueued: true });
         }
-        if (!activePl || activePl.trackIds.length === 0) {
+        if (queueIsEmpty || !activePl || activePl.trackIds.length === 0) {
           queueRemovedIds.clear();
           store.data.activePlaylistId = id;
           store.data.pendingPlaylistId = null;
@@ -1932,6 +1947,9 @@ const server = http.createServer(async (req, res) => {
           store.data.shuffleIndex = -1;
           store.data.currentIndex = -1;
         } else {
+          for (const tid of pl.trackIds) {
+            queueRemovedIds.delete(tid);
+          }
           if (!store.data.shuffle) {
             store.data.shuffle = true;
             store.data.shuffleOrder = [...activePl.trackIds];
