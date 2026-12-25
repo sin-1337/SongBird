@@ -1584,7 +1584,7 @@ function cleanTitleFromFilename(filename) {
 /** Streams an uploaded `.mp3`/`.mp4` file to disk, deduplicates by SHA-256, and registers it. */
 async function handleUploadStream(req, url) {
   const rawName = url.searchParams.get("filename") || "track.mp3";
-  const safeBase = path.basename(rawName).replace(/[^a-zA-Z0-9._ -]/g, "_");
+  const safeBase = path.basename(rawName).replace(/[<>:"/\\|?*\x00-\x1f]/g, "_").trim() || "track.mp3";
   const ext = path.extname(safeBase).toLowerCase();
   if (ext !== ".mp3" && ext !== ".mp4") {
     throw new Error("Only .mp3 and .mp4 files are supported by BondageClub.");
